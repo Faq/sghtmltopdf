@@ -191,6 +191,7 @@ pub(crate) fn render_with<S: Sink<Error = io::Error>>(
         toc: toc_settings,
         page_offset: args.page_offset,
         smart_shrinking: args.enable_smart_shrinking,
+        wkhtmltopdf_table_widths: args.wkhtmltopdf_table_widths,
     };
 
     let mut engine = Engine::new(engine_options, sink);

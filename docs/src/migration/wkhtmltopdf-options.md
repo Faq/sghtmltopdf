@@ -155,6 +155,7 @@ wkhtmltopdfの組み込みプレースホルダのうち、使えるのは`[page
 | `--font <path>` / `--font-index <N>` | フォントの明示指定(複数可、任意)。省略時はシステムフォントを使う |
 | `--gothic-font` / `--mono-font` / `--serif-font`(+`-index`) | 汎用family名(`sans-serif`/`monospace`/`serif`)の実体指定 |
 | `--allow-remote-assets` | http(s)絶対URLのフェッチ許可 |
+| `--wkhtmltopdf-table-widths` | 表の列幅をwkhtmltopdfと同じ規則で決める([列幅の違い](wkhtmltopdf.md#表の列幅)) |
 | `--streaming` | [ストリーミングモード](../usage/cli/streaming.md)で処理する |
 | `--base-url <url\|dir>` | stdin入力時などの相対解決の基準 |
 | `--author` / `--subject` / `--keywords` / `--creator` / `--creation-date` | PDF Info辞書(wkhtmltopdfは`--title`のみ) |

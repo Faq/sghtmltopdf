@@ -23,7 +23,7 @@ pub use block::{
 };
 pub(crate) use box_tree::{
     build_box_for_element, build_box_for_inline_run, build_box_for_table_run, top_level_kind,
-    TopLevelKind,
+    use_wkhtmltopdf_table_widths, TopLevelKind,
 };
 pub use box_tree::{
     build_box_tree, resolve_background_images, resolve_images, BoxContent, ImageBoxContent,
@@ -32,7 +32,9 @@ pub use box_tree::{
 pub use geometry::{EdgeSizes, FragmentPosition, Layout, Rect};
 pub use inline::{shape_standalone_line, EmphasisMark, LineBox, TextRun};
 pub use page::{PageSettings, PageSize};
-pub(crate) use paginate::{collect_completed_subtree_roots, PositionedLeftovers};
+pub(crate) use paginate::{
+    collect_completed_subtree_roots, paginate_document_with, PositionedLeftovers,
+};
 pub use paginate::{
     paginate, paginate_document, paginate_document_streaming, paginate_document_with_absolutes,
     paginate_streaming, Page, StreamingPaginator,

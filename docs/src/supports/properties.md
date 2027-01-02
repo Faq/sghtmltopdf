@@ -160,6 +160,8 @@
 `table-layout: fixed`と、割合(`%`)の`<col>`幅を持つ表は、`width: auto`でも従来どおり包含ブロックの幅いっぱいに広がる。
 `table-layout: fixed`では1行目のセルの指定幅をクランプし、`width: auto`かつ`min-width`のみの指定はその値を列幅として使う。
 
+`--wkhtmltopdf-table-widths`を指定すると、`table-layout: auto`の表が縮むとき、幅の指定が無い列は[wkhtmltopdfと同じ規則](../migration/wkhtmltopdf.md#表の列幅)で幅を分け合う。
+
 ## リスト
 
 | プロパティ | 対応 | 備考 |

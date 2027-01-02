@@ -65,6 +65,7 @@ CLIのフラグ名をそのままキーにした平坦なHashを使う(`_`が`-`
 | `user_style_sheet:` | 同じ | パスの配列も可 |
 | `no_pdf_compression: true` | 同じ | |
 | `disable_smart_shrinking: true` | 同じ | 先に指定した`enable_smart_shrinking`を打ち消すだけで、ほかは何も変わらない(既定で縮小しない)。wkhtmltopdfの既定の縮小を再現するには`enable_smart_shrinking: true` |
+| — | `wkhtmltopdf_table_widths: true` | 表の列幅をwkhtmltopdfと同じ規則で決める([列幅の違い](wkhtmltopdf.md#表の列幅)) |
 | `cover: "shared/cover"` | `cover: <ファイルパス>` | テンプレート名ではなくHTMLファイルのパス(後述) |
 | `toc: {}` | `toc: true` | 見た目は`toc_header_text:`などで調整 |
 | `header: {left:, center:, right:}` | `header_left:` / `header_center:` / `header_right:` | |

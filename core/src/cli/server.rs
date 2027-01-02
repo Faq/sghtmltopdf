@@ -35,6 +35,7 @@ const ALLOWED_QUERY_KEYS: &[&str] = &[
     "dpi",
     "enable-smart-shrinking",
     "disable-smart-shrinking",
+    "wkhtmltopdf-table-widths",
     "page-offset",
     "minimum-font-size",
     // Output appearance

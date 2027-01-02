@@ -176,6 +176,10 @@ pub struct TableBox {
     /// unspecified). It holds the `width` from the `<col>` element's computed style as-is.
     /// Any beyond the real column count are discarded by `layout::table`, and any shortfall counts as unspecified.
     pub column_widths: Vec<Option<LengthPercentage>>,
+    /// Whether the columns without a width share the table as in wkhtmltopdf
+    /// (`--wkhtmltopdf-table-widths`). Kept on the table, so that every pass that measures or
+    /// lays it out sizes the columns the same way. Set by [`use_wkhtmltopdf_table_widths`].
+    pub wkhtmltopdf_widths: bool,
 }
 
 /// The section a table row belongs to. `<thead>`/`<tbody>`/`<tfoot>` have no `display`
@@ -639,6 +643,31 @@ pub fn resolve_images(
     }
 }
 
+/// Set [`TableBox::wkhtmltopdf_widths`] on every table of `tree`, nested ones included.
+pub(crate) fn use_wkhtmltopdf_table_widths(tree: &mut LayoutBox) {
+    match &mut tree.content {
+        BoxContent::Blocks(children) => {
+            children.iter_mut().for_each(use_wkhtmltopdf_table_widths);
+        }
+        BoxContent::Table(table) => {
+            table.wkhtmltopdf_widths = true;
+            if let Some(caption) = &mut table.caption {
+                use_wkhtmltopdf_table_widths(caption);
+            }
+            for cell in table.rows.iter_mut().flat_map(|row| &mut row.cells) {
+                use_wkhtmltopdf_table_widths(&mut cell.content);
+            }
+        }
+        BoxContent::Flex(flex) => flex.items.iter_mut().for_each(use_wkhtmltopdf_table_widths),
+        BoxContent::Grid(grid) => grid.items.iter_mut().for_each(use_wkhtmltopdf_table_widths),
+        BoxContent::Inline(spans) => spans
+            .iter_mut()
+            .filter_map(|span| span.atomic.as_deref_mut())
+            .for_each(use_wkhtmltopdf_table_widths),
+        BoxContent::Image(_) => {}
+    }
+}
+
 /// Build a side map letting the decoded image of an element with a `background-image` be
 /// looked up by `NodeId`. Unlike [`resolve_images`] for `<img>`, it changes nothing inside
 /// the box tree (`LayoutBox`), a background image being draw-time-only information that does
@@ -971,6 +1000,7 @@ fn build_table_box_from(
         caption_side,
         rows,
         column_widths,
+        wkhtmltopdf_widths: false,
     }
 }
 

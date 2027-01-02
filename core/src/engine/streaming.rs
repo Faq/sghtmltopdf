@@ -27,9 +27,9 @@ use crate::layout::{
     collapse_adjacent_margins, collect_completed_subtree_roots, has_visible_decoration,
     layout_document_from_with_absolutes, layout_out_of_flow_root, resolve_background_images,
     resolve_border, resolve_images, resolve_lpa_or_zero, resolve_padding,
-    resolve_width_and_horizontal_margins, shift_box_y_in_place, top_level_kind, LaidOutBox,
-    LayoutBox, Page, PageSettings, PositionedBox, PositionedKind, PositionedLeftovers,
-    StreamingPaginator, TopLevelKind,
+    resolve_width_and_horizontal_margins, shift_box_y_in_place, top_level_kind,
+    use_wkhtmltopdf_table_widths, LaidOutBox, LayoutBox, Page, PageSettings, PositionedBox,
+    PositionedKind, PositionedLeftovers, StreamingPaginator, TopLevelKind,
 };
 use crate::pdf::{
     DestinationScope, DocumentSetup, DocumentValues, ImageAssetCache, LinkSettings, PageRole,
@@ -492,6 +492,7 @@ impl<S: Sink> Engine<S> {
                     &unshrunk,
                     self.options.output.zoom,
                     false,
+                    self.options.wkhtmltopdf_table_widths,
                     self.options.deadline,
                 )?;
                 writer.begin_document(
@@ -778,7 +779,7 @@ impl<S: Sink> Engine<S> {
     /// `nodes`) through layout, pagination, PDF writing and DOM release.
     fn place_item(
         &mut self,
-        item_box: LayoutBox,
+        mut item_box: LayoutBox,
         nodes: Vec<NodeId>,
     ) -> Result<(), EngineError<S::Error>> {
         let Engine {
@@ -794,6 +795,9 @@ impl<S: Sink> Engine<S> {
             .expect("place_item is only called after the streaming state is initialised");
         let fonts = &fonts.as_ref().expect("made for the document").collection;
         let pdf = pdf.as_mut().expect("made for the first document");
+        if options.wkhtmltopdf_table_widths {
+            use_wkhtmltopdf_table_widths(&mut item_box);
+        }
 
         // The `absolute`/`fixed` boxes are laid out against the page area, as `Mode::Batch`
         // lays them out, and overlaid once the element is paginated.
@@ -1034,6 +1038,7 @@ fn write_streamed_page<S: Sink>(
             options.content.load_images,
             options.output.zoom,
             false,
+            options.wkhtmltopdf_table_widths,
             options.deadline,
         )?;
         if options.content.abort_on_media_error {

@@ -24,7 +24,7 @@ use std::rc::Rc;
 use crate::fonts::{FontCollection, FontView};
 use crate::html::{NodeId, StreamingParser};
 use crate::img::DocumentImageCache;
-use crate::layout::{paginate_document, PageSettings};
+use crate::layout::{paginate_document_with, PageSettings};
 use crate::pdf::{DestinationScope, DocumentSetup, PdfOutputOptions, StreamingPdfWriter};
 use crate::sink::Sink;
 use crate::style::{
@@ -117,6 +117,7 @@ fn render_standalone_document<E>(
     settings: &PageSettings,
     zoom: f32,
     smart_shrinking: bool,
+    wkhtmltopdf_table_widths: bool,
     deadline: Option<std::time::Instant>,
 ) -> Result<StandalonePages, EngineError<E>> {
     let mut dom = crate::html::parse(html.as_bytes());
@@ -131,7 +132,16 @@ fn render_standalone_document<E>(
         zoom,
         smart_shrinking,
         deadline,
-        |dom, settings| paginate_document(dom, &styles, fonts, settings),
+        |dom, settings| {
+            paginate_document_with(
+                dom,
+                &styles,
+                fonts,
+                settings,
+                None,
+                wkhtmltopdf_table_widths,
+            )
+        },
     )?;
     Ok((pages, styles, factor))
 }
@@ -417,6 +427,7 @@ impl<S: Sink> Engine<S> {
                 &pdf.first.unshrunk,
                 self.options.output.zoom,
                 self.options.smart_shrinking,
+                self.options.wkhtmltopdf_table_widths,
                 self.options.deadline,
             )?;
             let numbering = PageNumberPlan::new(
@@ -911,6 +922,7 @@ mod tests {
                 &mut cached,
                 false,
                 1.0,
+                false,
                 false,
                 None,
             )
@@ -1766,6 +1778,7 @@ mod tests {
             &settings,
             1.0,
             true,
+            false,
             deadline,
         );
         assert!(
@@ -1792,6 +1805,7 @@ mod tests {
             false,
             1.0,
             true,
+            false,
             deadline,
         );
         assert!(

@@ -49,7 +49,7 @@ use super::block::{
     UnitFragment,
 };
 use super::box_tree::TableSection;
-use super::box_tree::{build_box_tree, resolve_images};
+use super::box_tree::{build_box_tree, resolve_images, use_wkhtmltopdf_table_widths};
 use super::geometry::{EdgeSizes, FragmentPosition, Layout, Rect};
 use super::inline::LineBox;
 use super::page::PageSettings;
@@ -354,7 +354,27 @@ pub fn paginate_document(
     fonts: &FontCollection,
     settings: &PageSettings,
 ) -> Vec<Page> {
-    let tree = build_box_tree(dom, styles);
+    paginate_document_with(dom, styles, fonts, settings, None, false)
+}
+
+/// [`paginate_document`], with the images of the document when there is an `image_cache` (see
+/// [`paginate_document_with_absolutes`]), and with the table columns of wkhtmltopdf when
+/// `wkhtmltopdf_table_widths` is set.
+pub(crate) fn paginate_document_with(
+    dom: &Dom,
+    styles: &HashMap<NodeId, Rc<ComputedStyle>>,
+    fonts: &FontCollection,
+    settings: &PageSettings,
+    image_cache: Option<&ImageAssetCache>,
+    wkhtmltopdf_table_widths: bool,
+) -> Vec<Page> {
+    let mut tree = build_box_tree(dom, styles);
+    if let Some(image_cache) = image_cache {
+        resolve_images(&mut tree, dom, styles, image_cache);
+    }
+    if wkhtmltopdf_table_widths {
+        use_wkhtmltopdf_table_widths(&mut tree);
+    }
     let (laid_out, positioned) = layout_document_positioned(
         &tree,
         styles,
@@ -466,18 +486,7 @@ pub fn paginate_document_with_absolutes(
     settings: &PageSettings,
     image_cache: &ImageAssetCache,
 ) -> Vec<Page> {
-    let mut tree = build_box_tree(dom, styles);
-    resolve_images(&mut tree, dom, styles, image_cache);
-    let (laid_out, positioned) = layout_document_positioned(
-        &tree,
-        styles,
-        fonts,
-        (settings.content_width(), settings.content_height()),
-    );
-    let mut laid_out = laid_out;
-    let mut pages = paginate(&mut laid_out, settings.content_height());
-    apply_positioned_overlays(&mut pages, &positioned);
-    pages
+    paginate_document_with(dom, styles, fonts, settings, Some(image_cache), false)
 }
 
 /// The streaming version of [`paginate_document`]. As each page is settled, the DOM subtrees

@@ -220,6 +220,41 @@ fn query_options_are_interpreted_exactly_like_the_cli() {
 }
 
 #[test]
+fn wkhtmltopdf_table_widths_gives_the_same_pdf_as_the_cli() {
+    let html = "<html><body><table style='width: 400px'><tr><td>Number</td><td>A text that is \
+        much too long to fit on one line of the table</td><td>Price per unit</td></tr></table>\
+        </body></html>";
+    let dir = std::env::temp_dir().join(format!("sghtmltopdf-table-widths-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("input.html"), html).unwrap();
+    let cli = |flags: &[&str]| {
+        let status = Command::new(BIN)
+            .arg(dir.join("input.html"))
+            .arg("-o")
+            .arg(dir.join("out.pdf"))
+            .args(["--font", FONT_PATH, "--quiet"])
+            .args(["--creation-date", "2026-01-01T00:00:00Z"])
+            .args(flags)
+            .status()
+            .unwrap();
+        assert!(status.success());
+        std::fs::read(dir.join("out.pdf")).unwrap()
+    };
+    let server = TestServer::start(&[]);
+    let served = |query: &str| {
+        let url = server.url(&format!("/pdf?creation-date=2026-01-01T00:00:00Z{query}"));
+        let mut response = ureq::post(url).send(html).unwrap();
+        response.body_mut().read_to_vec().unwrap()
+    };
+
+    let with_the_option = cli(&["--wkhtmltopdf-table-widths"]);
+    assert_ne!(with_the_option, cli(&[]));
+    assert_eq!(served("&wkhtmltopdf-table-widths"), with_the_option);
+    assert_eq!(served(""), cli(&[]));
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
 fn a_boolean_query_flag_works_without_a_value() {
     let server = TestServer::start(&[]);
 

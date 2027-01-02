@@ -211,6 +211,12 @@ pub struct EngineOptions {
     /// and footer lines are not shrunk. Not available in streaming mode, which writes pages
     /// before the whole document is known.
     pub smart_shrinking: bool,
+    /// Share the width of an auto-layout table among the columns without a `width` as
+    /// wkhtmltopdf does (`--wkhtmltopdf-table-widths`): a column with a long text gets more of it
+    /// than in current browsers, which the default follows. It applies to every table of the
+    /// conversion, those of the cover, the table of contents and the header and footer HTML
+    /// included, and changes nothing where every cell fits on one line.
+    pub wkhtmltopdf_table_widths: bool,
 }
 
 /// The permission settings for local file references.

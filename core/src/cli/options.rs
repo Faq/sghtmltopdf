@@ -270,6 +270,12 @@ pub struct ConvertArgs {
     #[arg(long, action = ArgAction::SetTrue, overrides_with = "enable_smart_shrinking")]
     pub disable_smart_shrinking: bool,
 
+    /// Share the width of a table among its columns as wkhtmltopdf does, which gives a column
+    /// with a long text more room. For columns without a width, in tables without
+    /// table-layout: fixed
+    #[arg(long, action = ArgAction::SetTrue)]
+    pub wkhtmltopdf_table_widths: bool,
+
     /// Convert fill and stroke colours to grayscale
     #[arg(short = 'g', long, action = ArgAction::SetTrue)]
     pub grayscale: bool,

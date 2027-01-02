@@ -91,6 +91,7 @@ cat invoice.html | sghtmltopdf - -o - > invoice.pdf
 | `-d`, `--dpi <DPI>` | 96 | 受け付けるが、レイアウトと用紙は変わらない(wkhtmltopdfと同じ) |
 | `--zoom <FACTOR>` | 1.0 | 内容の拡大率。用紙と余白の大きさは変わらない(wkhtmltopdfと同じ)。表紙・目次・`--header-html`・`--footer-html`も拡大する。`@page`のmargin box(`--header-center`などを含む)と、`--header-line`・`--footer-line`の罫線は拡大しない |
 | `--enable-smart-shrinking` / `--disable-smart-shrinking` | オフ | wkhtmltopdfと同じく、ページを広げて組み、縮小して描く。ページ幅は常に1.25倍以上、内容がそれより広ければ内容の幅まで(最大2倍)。表紙・目次・`--header-html`・`--footer-html`は、それぞれ別々に縮小する。`@page`のmargin box(`--header-center`などを含む)と、`--header-line`・`--footer-line`の罫線は縮小しない。`--streaming`とは併用できない。両方指定すると、後に指定したほうが有効(wkhtmltopdfと同じ) |
+| `--wkhtmltopdf-table-widths` | オフ | 表の幅に収まりきらないとき、wkhtmltopdfと同じ規則で列幅を決める。長い文字列の列が既定より広くなる。`table-layout: auto`の表の、幅の指定が無い列に効く。表紙・目次・`--header-html`・`--footer-html`の表も対象 |
 | `-g`, `--grayscale` | オフ | 塗り・線をグレースケール化(sRGB相対輝度) |
 | `--no-pdf-compression` | オフ | PDFオブジェクトのFlate圧縮を止める(画像データは対象外) |
 | `--tagged` | オフ | タグ付きPDFを出力する。見出し・段落・リスト・表・リンク・代替テキスト付き画像の構造ツリーを書き、ヘッダー・フッター・背景は`Artifact`にする。`--streaming`とは併用できない |

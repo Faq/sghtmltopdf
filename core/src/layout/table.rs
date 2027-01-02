@@ -172,6 +172,7 @@ pub(super) fn layout_table(
             &column_hints,
             column_count,
             available_column_width,
+            table.wkhtmltopdf_widths,
         )
     };
     let mut col_x = vec![0.0f32; column_count + 1];
@@ -675,6 +676,9 @@ fn compute_fixed_column_widths(
 /// Otherwise a `width` on a cell is honoured as in CSS Tables 3 section 3.9.3 (see
 /// [`distribute_with_cell_widths`]): a length makes the column's natural width that length,
 /// and a percentage asks for that share of the table.
+///
+/// `wkhtmltopdf` is [`TableBox::wkhtmltopdf_widths`]: how the columns without a width share what
+/// is too narrow for their natural widths (see [`share_in_column_order`]).
 fn compute_column_widths(
     grid: &[Vec<GridCell<'_>>],
     styles: &HashMap<NodeId, Rc<ComputedStyle>>,
@@ -682,6 +686,7 @@ fn compute_column_widths(
     column_hints: &[Option<f32>],
     column_count: usize,
     containing_width: f32,
+    wkhtmltopdf: bool,
 ) -> Vec<f32> {
     let natural = column_widths_by(grid, column_count, |cell| {
         natural_cell_width(cell, styles, fonts)
@@ -714,12 +719,13 @@ fn compute_column_widths(
             column_hints,
             column_count,
             containing_width,
+            wkhtmltopdf,
         );
     }
 
     let specified = column_specified_widths(grid, styles, column_count);
     if specified.iter().all(|s| *s == SpecifiedWidth::Auto) {
-        return fit_columns(&natural, min_content, containing_width);
+        return fit_columns(&natural, min_content, containing_width, wkhtmltopdf);
     }
 
     let min_content = min_content();
@@ -736,7 +742,13 @@ fn compute_column_widths(
             _ => natural[i].max(min_content[i]),
         })
         .collect();
-    distribute_with_cell_widths(&min_content, &natural, &specified, containing_width)
+    distribute_with_cell_widths(
+        &min_content,
+        &natural,
+        &specified,
+        containing_width,
+        wkhtmltopdf,
+    )
 }
 
 /// Per column, the largest border-box width the length `width` of its single-column cells
@@ -844,11 +856,15 @@ fn cell_length_width(cell: &TableCell, styles: &HashMap<NodeId, Rc<ComputedStyle
 /// to the columns with no `width` in proportion to their natural widths, or failing those to
 /// the length columns, or failing those to the percentage columns in proportion to their
 /// percentages.
+///
+/// With `wkhtmltopdf`, the columns with no `width` go from guess 3 to guess 4 by
+/// [`share_in_column_order`] instead.
 fn distribute_with_cell_widths(
     min_content: &[f32],
     natural: &[f32],
     specified: &[SpecifiedWidth],
     target: f32,
+    wkhtmltopdf: bool,
 ) -> Vec<f32> {
     let percent_width = |i: usize| match specified[i] {
         SpecifiedWidth::Percentage(p) => Some((p * target).max(min_content[i])),
@@ -877,10 +893,25 @@ fn distribute_with_cell_widths(
     if target <= sum(min_content) {
         return min_content.to_vec();
     }
-    for pair in guesses.windows(2) {
+    let auto: Vec<usize> = (0..natural.len())
+        .filter(|&i| specified[i] == SpecifiedWidth::Auto)
+        .collect();
+    for (step, pair) in guesses.windows(2).enumerate() {
         let (narrow, wide) = (pair[0], pair[1]);
         let (narrow_sum, wide_sum) = (sum(narrow), sum(wide));
         if target <= wide_sum {
+            // Only the columns with no `width` differ between the last two guesses.
+            if wkhtmltopdf && step == 2 {
+                let of_auto = |guess: &[f32]| auto.iter().map(|&i| guess[i]).collect::<Vec<f32>>();
+                let (auto_min, auto_natural) = (of_auto(narrow), of_auto(wide));
+                let taken = narrow_sum - sum(&auto_min);
+                let shares = share_in_column_order(&auto_natural, &auto_min, target - taken);
+                let mut widths = narrow.to_vec();
+                for (&i, share) in auto.iter().zip(shares) {
+                    widths[i] = share;
+                }
+                return widths;
+            }
             let t = (target - narrow_sum) / (wide_sum - narrow_sum);
             return narrow
                 .iter()
@@ -891,9 +922,6 @@ fn distribute_with_cell_widths(
     }
 
     let extra = target - sum(&natural_guess);
-    let auto: Vec<usize> = (0..natural.len())
-        .filter(|&i| specified[i] == SpecifiedWidth::Auto)
-        .collect();
     let length: Vec<usize> = (0..natural.len())
         .filter(|&i| specified[i] == SpecifiedWidth::Length)
         .collect();
@@ -965,10 +993,16 @@ fn column_widths_by(
 /// * The natural widths fit or fall short of `target`: they are scaled up proportionally
 ///   to fill it exactly (the table stretches to its width).
 /// * They exceed `target`: the shrink is taken out of each column's (natural - min-content)
-///   slack, in proportion to that slack, so no column goes below its min-content width.
+///   slack, in proportion to that slack, so no column goes below its min-content width. With
+///   `wkhtmltopdf`, [`share_in_column_order`] decides instead.
 /// * Even the min-content widths exceed `target`: every column stays at its min-content
 ///   width and the table overflows rather than the columns overlapping.
-fn fit_columns(natural: &[f32], min_content: impl FnOnce() -> Vec<f32>, target: f32) -> Vec<f32> {
+fn fit_columns(
+    natural: &[f32],
+    min_content: impl FnOnce() -> Vec<f32>,
+    target: f32,
+    wkhtmltopdf: bool,
+) -> Vec<f32> {
     let natural_sum: f32 = natural.iter().sum();
     if natural_sum <= 0.0 {
         return vec![target / natural.len().max(1) as f32; natural.len()];
@@ -982,6 +1016,9 @@ fn fit_columns(natural: &[f32], min_content: impl FnOnce() -> Vec<f32>, target: 
     if min_sum >= target {
         return min_content;
     }
+    if wkhtmltopdf {
+        return share_in_column_order(natural, &min_content, target);
+    }
     // `natural_sum > target > min_sum`, so the slack is positive.
     let keep = (target - min_sum) / (natural_sum - min_sum);
     natural
@@ -989,6 +1026,45 @@ fn fit_columns(natural: &[f32], min_content: impl FnOnce() -> Vec<f32>, target: 
         .zip(&min_content)
         .map(|(n, m)| m + (n - m) * keep)
         .collect()
+}
+
+/// Share `target` among columns as wkhtmltopdf does, where it is more than the min-content widths
+/// add up to and less than the natural widths do.
+///
+/// In column order, each column gets the part of the width still left that its natural width is
+/// of the natural widths still left, and at least its min-content width. Where those minimums
+/// make the columns too wide together, every column gives back the same part of what it has
+/// above its min-content width. wkhtmltopdf also rounds to whole px, which is left out here.
+fn share_in_column_order(natural: &[f32], min_content: &[f32], target: f32) -> Vec<f32> {
+    // The natural width of each column and those after it. Summed from the end, so that the last
+    // column takes all that is left, with no rounding error from a subtraction.
+    let mut natural_left = natural.to_vec();
+    for i in (1..natural_left.len()).rev() {
+        natural_left[i - 1] += natural_left[i];
+    }
+
+    let mut left = target;
+    let mut widths: Vec<f32> = Vec::with_capacity(natural.len());
+    for ((n, min), natural_left) in natural.iter().zip(min_content).zip(natural_left) {
+        let share = if *n > 0.0 {
+            left * (n / natural_left)
+        } else {
+            0.0
+        };
+        let width = share.max(*min);
+        left -= width;
+        widths.push(width);
+    }
+
+    let sum: f32 = widths.iter().sum();
+    let slack = sum - min_content.iter().sum::<f32>();
+    if sum > target && slack > 0.0 {
+        let give_back = ((sum - target) / slack).min(1.0);
+        for (width, min) in widths.iter_mut().zip(min_content) {
+            *width -= (*width - min) * give_back;
+        }
+    }
+    widths
 }
 
 /// Under `table-layout: fixed`, the width a first-row cell contributes to its column.
@@ -1022,6 +1098,7 @@ fn distribute_with_column_hints(
     column_hints: &[Option<f32>],
     column_count: usize,
     containing_width: f32,
+    wkhtmltopdf: bool,
 ) -> Vec<f32> {
     let hint_of = |i: usize| column_hints.get(i).copied().flatten();
     let hint_sum: f32 = (0..column_count).filter_map(hint_of).sum();
@@ -1053,6 +1130,7 @@ fn distribute_with_column_hints(
                 auto_cols.iter().map(|&i| all[i]).collect()
             },
             remaining,
+            wkhtmltopdf,
         )
     });
 
@@ -2655,27 +2733,69 @@ mod tests {
     #[test]
     fn fit_columns_shrinks_only_the_slack_above_min_content() {
         // natural 100 + 40, min 20 + 40: the whole 30 of shrinking comes out of column 0.
-        let w = fit_columns(&[100.0, 40.0], || vec![20.0, 40.0], 110.0);
+        let w = fit_columns(&[100.0, 40.0], || vec![20.0, 40.0], 110.0, false);
         assert!(
             (w[0] - 70.0).abs() < 0.01 && (w[1] - 40.0).abs() < 0.01,
             "{w:?}"
         );
         // The shrink is shared in proportion to the slack when both columns have some.
-        let w = fit_columns(&[100.0, 50.0], || vec![40.0, 30.0], 120.0);
+        let w = fit_columns(&[100.0, 50.0], || vec![40.0, 30.0], 120.0, false);
         assert!((w.iter().sum::<f32>() - 120.0).abs() < 0.01, "{w:?}");
         assert!(w[0] >= 40.0 && w[1] >= 30.0, "{w:?}");
     }
 
     #[test]
     fn fit_columns_stretches_proportionally_and_never_goes_below_min_content() {
-        let w = fit_columns(&[10.0, 30.0], || vec![5.0, 30.0], 80.0);
+        let w = fit_columns(&[10.0, 30.0], || vec![5.0, 30.0], 80.0, false);
         assert!(
             (w[0] - 20.0).abs() < 0.01 && (w[1] - 60.0).abs() < 0.01,
             "{w:?}"
         );
         // Even the min-content widths do not fit: they are kept (the table overflows).
-        let w = fit_columns(&[100.0, 40.0], || vec![20.0, 40.0], 50.0);
+        let w = fit_columns(&[100.0, 40.0], || vec![20.0, 40.0], 50.0, false);
         assert_eq!(w, vec![20.0, 40.0]);
+    }
+
+    /// The expected widths are worked out by hand from the rule of wkhtmltopdf's WebKit
+    /// (`AutoTableLayout::layout`), without its rounding to whole px.
+    #[test]
+    fn share_in_column_order_gives_each_column_its_part_of_what_is_left() {
+        let assert_shares = |natural: &[f32], min: &[f32], target: f32, expected: &[f32]| {
+            let shares = share_in_column_order(natural, min, target);
+            assert_eq!(shares.len(), expected.len());
+            for (share, expected_share) in shares.iter().zip(expected) {
+                assert!(
+                    (share - expected_share).abs() < 0.01,
+                    "{shares:?} instead of {expected:?}"
+                );
+            }
+        };
+        // 200 * 100 / 400, then all of the 150 left.
+        assert_shares(&[100.0, 300.0], &[20.0, 140.0], 200.0, &[50.0, 150.0]);
+        // The first column needs 120 instead of its share of 50, so the others share 80.
+        assert_shares(
+            &[130.0, 195.0, 195.0],
+            &[120.0, 20.0, 20.0],
+            200.0,
+            &[120.0, 40.0, 40.0],
+        );
+        // 100 and 100, then 95 where 50 are left: the 45 too many come out of the 90 + 90 the
+        // first two have above their min-content widths.
+        assert_shares(
+            &[200.0, 200.0, 100.0],
+            &[10.0, 10.0, 95.0],
+            250.0,
+            &[77.5, 77.5, 95.0],
+        );
+        // An empty column gets nothing, also as the last one.
+        assert_shares(
+            &[0.0, 300.0, 0.0],
+            &[0.0, 50.0, 0.0],
+            200.0,
+            &[0.0, 200.0, 0.0],
+        );
+        // One very long text beside a short one.
+        assert_shares(&[1.0e8, 50.0], &[10.0, 20.0], 600.0, &[580.0, 20.0]);
     }
 
     #[test]

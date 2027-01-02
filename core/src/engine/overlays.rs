@@ -7,8 +7,7 @@ use std::path::PathBuf;
 use crate::fonts::{load_new_font_faces, FontCollection, FontView, SystemFonts};
 use crate::img::{DocumentImageCache, ImageFetcher};
 use crate::layout::{
-    paginate_document, paginate_document_with_absolutes, resolve_background_images, EdgeSizes,
-    PageSettings, Rect,
+    paginate_document_with, resolve_background_images, EdgeSizes, PageSettings, Rect,
 };
 use crate::pdf::{DocumentSetup, DocumentValues, ImageAssetCache, PageOverlay, SvgFontDb};
 use crate::style::{
@@ -249,6 +248,7 @@ fn layout_overlay<E>(
     image_cache: Option<&ImageAssetCache>,
     zoom: f32,
     smart_shrinking: bool,
+    wkhtmltopdf_table_widths: bool,
     deadline: Option<std::time::Instant>,
 ) -> Result<Option<PageOverlay>, EngineError<E>> {
     let (area_settings, _) = overlay_area(settings, top);
@@ -267,9 +267,15 @@ fn layout_overlay<E>(
         zoom,
         smart_shrinking,
         deadline,
-        |dom, settings| match image_cache {
-            Some(images) => paginate_document_with_absolutes(dom, &styles, fonts, settings, images),
-            None => paginate_document(dom, &styles, fonts, settings),
+        |dom, settings| {
+            paginate_document_with(
+                dom,
+                &styles,
+                fonts,
+                settings,
+                image_cache,
+                wkhtmltopdf_table_widths,
+            )
         },
     )?;
     let background_images = if let Some(images) = image_cache {
@@ -374,6 +380,7 @@ pub(super) fn checked_page_overlays<E>(
         options.content.load_images,
         options.output.zoom,
         options.smart_shrinking,
+        options.wkhtmltopdf_table_widths,
         options.deadline,
     )?;
     if options.content.abort_on_media_error {
@@ -418,6 +425,7 @@ pub(super) fn build_page_overlays<E>(
     load_images: bool,
     zoom: f32,
     smart_shrinking: bool,
+    wkhtmltopdf_table_widths: bool,
     deadline: Option<std::time::Instant>,
 ) -> Result<Vec<PageOverlay>, EngineError<E>> {
     // The header and footer draw with the fonts of the page's document, so what was made
@@ -465,6 +473,7 @@ pub(super) fn build_page_overlays<E>(
             images.as_deref(),
             zoom,
             smart_shrinking,
+            wkhtmltopdf_table_widths,
             deadline,
         )? {
             overlays.push(overlay);

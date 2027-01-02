@@ -13,9 +13,7 @@ use crate::html::{
     NodeId,
 };
 use crate::img::{DocumentImageCache, ImageFetcher};
-use crate::layout::{
-    paginate_document_with_absolutes, resolve_background_images, Page, PageSettings,
-};
+use crate::layout::{paginate_document_with, resolve_background_images, Page, PageSettings};
 use crate::pdf::{
     collect_tag_roles, DestinationScope, DocumentSetup, DocumentValues, ImageAssetCache,
     LinkSettings, PageRole, PreparedImage, StreamingPdfWriter, SvgFontDb, TagRole,
@@ -105,7 +103,14 @@ impl<S: Sink> Engine<S> {
             options.smart_shrinking,
             options.deadline,
             |dom, settings| {
-                paginate_document_with_absolutes(dom, styles, fonts, settings, &image_cache)
+                paginate_document_with(
+                    dom,
+                    styles,
+                    fonts,
+                    settings,
+                    Some(&image_cache),
+                    options.wkhtmltopdf_table_widths,
+                )
             },
         )?;
 
@@ -436,6 +441,7 @@ impl FrontPages {
                 &first.page_settings,
                 options.output.zoom,
                 options.smart_shrinking,
+                options.wkhtmltopdf_table_widths,
                 options.deadline,
             )?,
             None => (Vec::new(), HashMap::new(), 1.0),
@@ -451,6 +457,7 @@ impl FrontPages {
                 &first.page_settings,
                 options.output.zoom,
                 options.smart_shrinking,
+                options.wkhtmltopdf_table_widths,
                 options.deadline,
             )?,
             _ => (Vec::new(), HashMap::new(), 1.0),

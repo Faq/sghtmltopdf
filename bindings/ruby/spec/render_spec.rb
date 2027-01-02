@@ -210,4 +210,13 @@ RSpec.describe "matching the CLI's output" do
         .to eq(normalize(render_with_cli(html, *cli_args)))
     end
   end
+
+  # It only changes a table whose cells do not all fit on one line.
+  it "produces the same PDF as the CLI with the table widths of wkhtmltopdf" do
+    cells = ["Number", "A text that is much too long to fit on one line of the table", "Price per unit"]
+    html = "<table style='width: 400px'><tr>#{cells.map { |text| "<td>#{text}</td>" }.join}</tr></table>"
+    pdf = normalize(Sghtmltopdf.render(html, wkhtmltopdf_table_widths: true))
+    expect(pdf).to eq(normalize(render_with_cli(html, "--wkhtmltopdf-table-widths")))
+    expect(pdf).not_to eq(normalize(Sghtmltopdf.render(html)))
+  end
 end

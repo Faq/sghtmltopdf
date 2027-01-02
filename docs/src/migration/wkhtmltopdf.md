@@ -13,6 +13,7 @@ Railsでwicked_pdf経由で使っている場合は[wicked_pdfからの移行](w
 | CLIオプションとCSSの`@page` | CLIが勝つ | `@page`が勝つ(CLIは初期値) |
 | マージンの既定値 | 四辺10mm | 四辺1in(96px) |
 | 縮小 | 既定で有効(ページを1.25倍以上に広げて組み、縮小して描く) | 既定で無効(`--enable-smart-shrinking`でwkhtmltopdfと同じく縮小) |
+| 表の列幅 | 長い文字列の列を広めにとる | 現在のブラウザと同じ(`--wkhtmltopdf-table-widths`でwkhtmltopdfと同じ規則) |
 | 表紙・目次の指定 | 位置引数(`cover a.html toc`) | `--cover <PATH>` / `--toc` |
 | 複数HTMLの結合 | できる | できない(入力は1つ) |
 | ヘッダー/フッターのページ変数 | JavaScriptで差し込み | プレースホルダ置換(JSは実行しない) |
@@ -41,6 +42,21 @@ wkhtmltopdfの`--extended-help`は左右にしか既定値を書いていませ�
 sghtmltopdf in.html -o out.pdf \
   --margin-top 10mm --margin-bottom 10mm --margin-left 10mm --margin-right 10mm
 ```
+
+### 表の列幅
+
+すべてのセルを1行に収められない表では、列幅の配り方が違います。
+wkhtmltopdfは長い文字列の列を広めにとるので、移行すると折り返す位置が変わり、行の高さや改ページ位置がずれることがあります。
+
+既定の列幅はChromeに合わせています。
+wkhtmltopdfに合わせるには`--wkhtmltopdf-table-widths`を指定します。
+
+```sh
+sghtmltopdf in.html -o out.pdf --wkhtmltopdf-table-widths
+```
+
+対象は`table-layout: auto`の表の、幅の指定が無い列です。
+wkhtmltopdfは列幅をpxの整数に丸めますが、sghtmltopdfは丸めないので、数px以内の差は残ります。
 
 ### 表紙と目次
 

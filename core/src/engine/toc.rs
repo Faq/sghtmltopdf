@@ -7,7 +7,7 @@ use std::rc::Rc;
 use crate::fonts::FontCollection;
 use crate::html::{Dom, NodeData, NodeId};
 use crate::img::DocumentImageCache;
-use crate::layout::{paginate_document, LaidOutBox, LaidOutContent, PageSettings};
+use crate::layout::{paginate_document_with, LaidOutBox, LaidOutContent, PageSettings};
 use crate::pdf::{Bookmark, DestinationScope, DocumentSetup, PageRole, StreamingPdfWriter};
 use crate::sink::Sink;
 use crate::style::{
@@ -401,6 +401,7 @@ pub(super) fn build_toc_pages<E>(
     settings: &PageSettings,
     zoom: f32,
     smart_shrinking: bool,
+    wkhtmltopdf_table_widths: bool,
     deadline: Option<std::time::Instant>,
 ) -> Result<StandalonePages, EngineError<E>> {
     const MAX_ROUNDS: usize = 3;
@@ -433,7 +434,16 @@ pub(super) fn build_toc_pages<E>(
             zoom,
             smart_shrinking,
             deadline,
-            |dom, settings| paginate_document(dom, &styles, fonts, settings),
+            |dom, settings| {
+                paginate_document_with(
+                    dom,
+                    &styles,
+                    fonts,
+                    settings,
+                    None,
+                    wkhtmltopdf_table_widths,
+                )
+            },
         )?;
 
         let converged = pages.len() == toc_page_count;
